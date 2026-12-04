@@ -22,4 +22,5 @@ jobs:
     uses: csciuto/app-template/.github/workflows/app.yml@v3
     with:
       site: docs
+      python-test: python -m pytest -q test_pipeline.py
       after-build: mkdir -p docs && printf '%s\n' '<!DOCTYPE html><meta charset="utf-8"><title>Rent Burden</title><link rel="canonical" href="https://corey.sciu.to/rent-gap/"><meta http-equiv="refresh" content="0; url=../"><p>Moved to <a href="../">corey.sciu.to/rent-gap/</a>.</p>' > docs/index.html
