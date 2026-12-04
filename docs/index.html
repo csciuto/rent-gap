@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rent Burden · Renters 23–35</title>
+<meta name="description" content="How rent-burdened are renters aged 23 to 35? Compare 24 US cities by rent, income and household size.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://corey.sciu.to/rent-gap/">
+<meta property="og:title" content="Rent Burden: Renters 23 to 35">
+<meta property="og:description" content="How rent-burdened are renters aged 23 to 35? Compare 24 US cities by rent, income and household size.">
+<meta property="og:image" content="https://corey.sciu.to/rent-gap/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,serif;background:#f0efe9;color:#222;min-height:100vh}
+header{background:#1a1a2e;color:#fff;padding:16px 24px 12px}
+header h1{font-size:1.6rem;font-weight:700}
+header p{margin-top:3px;color:#9ab;font-size:.78rem;font-family:sans-serif;line-height:1.5}
+.topbar{background:#fff;border-bottom:1px solid #ddd;padding:10px 24px;display:flex;align-items:center;gap:16px}
+.topbar label{font-size:.7rem;text-transform:uppercase;letter-spacing:.4px;color:#6b6b6b;font-family:sans-serif;margin-right:4px}
+select.csel{font-size:.95rem;padding:5px 10px;border:1px solid #ccc;border-radius:5px;min-width:240px}
+.panel{background:#fff;margin:10px 24px 0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);overflow:hidden}
+.panel-head{padding:8px 16px;background:#f8f7f3;border-bottom:1px solid #eee;font-size:.7rem;text-transform:uppercase;
+            letter-spacing:.5px;color:#6b6b6b;font-family:sans-serif;font-weight:600}
+.series-row{display:flex;align-items:center;gap:10px;padding:7px 16px;border-bottom:1px solid #f0f0f0}
+.series-row:last-child{border-bottom:none}
+.series-row.inactive{opacity:.45}
+.dot{width:14px;height:14px;border-radius:50%;cursor:pointer;flex-shrink:0;border:2px solid transparent;
+     transition:.12s;position:relative}
+.dot.off{background:transparent!important;border-color:currentColor}
+.sel-wrap{display:flex;gap:7px;align-items:center;flex:1;flex-wrap:wrap}
+.sel-wrap select{font-size:.82rem;padding:3px 6px;border:1px solid #ddd;border-radius:4px;background:#fafaf8;
+                  color:#333;cursor:pointer}
+.sel-wrap select:focus{outline:none;border-color:#aaa}
+.series-label{font-size:.75rem;font-family:sans-serif;color:#666;min-width:180px;flex:1;display:flex;flex-direction:column;gap:1px}
+.lbl-meta{font-size:.68rem;font-weight:400;color:#6b6b6b;font-family:sans-serif}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 24px 24px;margin-top:10px}
+.card{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:4px 4px 6px}
+footer{padding:10px 24px;font-size:.67rem;color:#6b6b6b;font-family:sans-serif;border-top:1px solid #e8e7e2;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rent Burden · Renters 23–35</h1>
+  <p>ACS 2020&ndash;2024 &bull; Unit rent = whole apartment &bull; Per person = unit rent &divide; household size</p>
+</header>
+<main>
+
+<div class="topbar">
+  <label for="csel">Market</label>
+  <select class="csel" id="csel"></select>
+</div>
+
+<div class="panel">
+  <div class="panel-head">Series &mdash; define up to 5 lines &mdash; click the dot to toggle on/off</div>
+  <div id="series-container"></div>
+</div>
+
+<div class="charts">
+  <div class="card"><div id="c1" style="height:250px"></div><div id="c1n" style="height:80px;margin-top:-8px"></div></div>
+  <div class="card"><div id="c2" style="height:250px"></div><div id="c2n" style="height:80px;margin-top:-8px"></div></div>
+  <div class="card"><div id="c3" style="height:250px"></div><div id="c3n" style="height:80px;margin-top:-8px"></div></div>
+  <div class="card"><div id="c4" style="height:250px"></div><div id="c4n" style="height:80px;margin-top:-8px"></div></div>
+</div>
+</main>
+<footer>
+  IPUMS USA ACS 2020&ndash;2024 &bull; Person weights (PERWT/100) &bull;
+  Hispanic = HISPAN&ge;1 regardless of RACE &bull;
+  Household size = all persons sharing same ACS household serial &bull;
+  Burden = RENTGRS&times;12/INCTOT &bull; Severely burdened &ge;50% &bull;
+  n&ge;30 weighted persons per cell shown<br>
+  Questions: corey.sciuto+rentgap@gmail.com &bull; <a href="https://github.com/csciuto/rent-gap/blob/main/ARCHITECTURE.md">How it's built</a> &bull; <a href="https://corey.sciu.to/projects/">More projects</a> &bull; <span class="version" title="Version">dev</span>
+</footer>
+
+<script type="module">
+const PAYLOAD = await (await fetch("data.json")).json();
+const DATA = PAYLOAD.cities;
+const META = PAYLOAD.meta;
+const INC  = PAYLOAD.inc;
+
+const COLORS = ['#d9537a','#2e6db4','#e07b2a','#3a9e5c','#9467bd'];
+// the same hues, darkened to 4.5:1 for text (chart lines keep COLORS)
+const TEXT_COLORS = ['#c82c59','#2d6cb2','#a35618','#2c7946','#8653b5'];
+const SEX_OPTS  = ['Women','Men','Any'];
+const RACE_OPTS = ['All races','White','Black','Hispanic','Asian'];
+const EDUC_OPTS = ['All','BA+ Liberal Arts','BA+ STEM','BA+ Business','BA+ (any)','No college'];
+const CHILD_OPTS  = ['Any','Childless','Has child'];
+const PARTNER_OPTS= ['Any','No partner','Has partner','Married'];
+const SEX_DASH    = {Women:'solid', Men:'dot', Any:'dashdot'};
+const SEX_SYM     = {Women:'circle', Men:'square', Any:'diamond'};
+
+function qp(k,def){ return new URLSearchParams(location.search).get(k)||def; }
+function sq(k,v){ const p=new URLSearchParams(location.search); p.set(k,v); history.replaceState(null,'','?'+p); }
+
+// Default: truly solo people (no partner, no kids), lib arts vs STEM
+const DEFAULTS = [
+  {on:true,  sex:'Women', race:'All races', educ:'BA+ Liberal Arts', child:'Childless', partner:'No partner'},
+  {on:true,  sex:'Men',   race:'All races', educ:'BA+ Liberal Arts', child:'Childless', partner:'No partner'},
+  {on:true,  sex:'Women', race:'All races', educ:'BA+ STEM',         child:'Childless', partner:'No partner'},
+  {on:true,  sex:'Men',   race:'All races', educ:'BA+ STEM',         child:'Childless', partner:'No partner'},
+  {on:false, sex:'Women', race:'All races', educ:'All',              child:'Any',       partner:'Any'},
+];
+
+// Load state from URL or defaults
+function loadState(){
+  const raw = qp('s',null);
+  if(!raw) return DEFAULTS.map(d=>({...d}));
+  try{
+    return JSON.parse(decodeURIComponent(raw));
+  } catch(e){ return DEFAULTS.map(d=>({...d})); }
+}
+function saveState(){
+  sq('s', encodeURIComponent(JSON.stringify(series)));
+  sq('city', document.getElementById('csel').value);
+}
+
+let series = loadState();
+
+// City dropdown — grouped: All metros, then metro areas with sub-areas indented
+const csel = document.getElementById('csel');
+const CITY_GROUPS = [
+  {label:null, cities:['All metros']},
+  {label:'New York', cities:['NYC Metro','Manhattan','Brooklyn','Queens','Bronx']},
+  {label:'San Francisco Bay Area', cities:['SF Bay Area','San Francisco (city)']},
+  {label:'Boston', cities:['Boston Metro','Boston (city)']},
+  {label:'Washington DC', cities:['DC Metro','Washington DC']},
+  {label:'Other metros', cities:['Atlanta','Austin','Chicago','Dallas','Denver','Houston','Los Angeles','Miami-Dade','Phoenix','Portland OR','San Diego','Seattle']},
+];
+const saved = qp('city','All metros');
+CITY_GROUPS.forEach(grp=>{
+  if(grp.label){
+    const og=document.createElement('optgroup'); og.label=grp.label;
+    grp.cities.filter(c=>DATA[c]).forEach(c=>{
+      const o=document.createElement('option'); o.value=c;
+      o.textContent=c===grp.label?c:c.replace(grp.label,'').trim()||c;
+      if(c===saved) o.selected=true;
+      og.appendChild(o);
+    });
+    if(og.children.length) csel.appendChild(og);
+  } else {
+    grp.cities.filter(c=>DATA[c]).forEach(c=>{
+      const o=document.createElement('option'); o.value=c; o.textContent=c;
+      if(c===saved) o.selected=true;
+      csel.appendChild(o);
+    });
+  }
+});
+csel.onchange = ()=>{ saveState(); draw(); series.forEach((_,i)=>rebuildLabel(i)); };
+
+// Build series UI
+function mkSel(opts, val, onChange, label){
+  const s=document.createElement('select');
+  if(label) s.setAttribute('aria-label', label);
+  opts.forEach(o=>{ const el=document.createElement('option'); el.value=o; el.textContent=o;
+    if(o===val) el.selected=true; s.appendChild(el); });
+  s.onchange = onChange;
+  return s;
+}
+
+function buildSeriesUI(){
+  const container = document.getElementById('series-container');
+  container.innerHTML='';
+  series.forEach((sr,i)=>{
+    const col = COLORS[i];
+    const row = document.createElement('div');
+    row.className = 'series-row' + (sr.on?'':' inactive');
+
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (sr.on?'':' off');
+    dot.style.background = sr.on ? col : 'transparent';
+    dot.style.borderColor = col;
+    dot.title = 'Toggle series '+(i+1);
+    dot.onclick = ()=>{ sr.on=!sr.on; saveState(); buildSeriesUI(); draw(); };
+
+    const wrap = document.createElement('div');
+    wrap.className = 'sel-wrap';
+
+    const sexSel   = mkSel(SEX_OPTS,  sr.sex,   e=>{ sr.sex=e.target.value;   saveState(); draw(); rebuildLabel(i); }, `Sex, series ${i+1}`);
+    const raceSel  = mkSel(RACE_OPTS, sr.race,  e=>{ sr.race=e.target.value;  saveState(); draw(); rebuildLabel(i); }, `Race/ethnicity, series ${i+1}`);
+    const educSel  = mkSel(EDUC_OPTS, sr.educ,  e=>{ sr.educ=e.target.value;  saveState(); draw(); rebuildLabel(i); }, `Education, series ${i+1}`);
+    const childSel   = mkSel(CHILD_OPTS,  sr.child,   e=>{ sr.child=e.target.value;   saveState(); draw(); rebuildLabel(i); }, `Children, series ${i+1}`);
+    const partnerSel = mkSel(PARTNER_OPTS,sr.partner||'Any', e=>{ sr.partner=e.target.value; saveState(); draw(); rebuildLabel(i); }, `Partner, series ${i+1}`);
+
+    // color the sex select
+    sexSel.style.fontWeight='700';
+    sexSel.style.color = sr.sex==='Women'?'#b83d63':sr.sex==='Men'?'#2e6db4':'#666';
+
+    [sexSel,raceSel,educSel,childSel,partnerSel].forEach(s=>wrap.appendChild(s));
+
+    const lbl = document.createElement('div');
+    lbl.className='series-label'; lbl.id='lbl'+i;
+    lbl.style.color=TEXT_COLORS[i]; lbl.style.fontWeight='600';
+    lbl.innerHTML=`<span>${seriesLabel(sr)}</span><span class="lbl-meta">${medInc(sr)}</span>`;
+
+    row.appendChild(dot); row.appendChild(wrap); row.appendChild(lbl);
+    container.appendChild(row);
+  });
+}
+
+function seriesLabel(sr){
+  const parts=[sr.sex];
+  if(sr.race!=='All races') parts.push(sr.race);
+  if(sr.educ!=='All') parts.push(sr.educ);
+  if(sr.child!=='Any') parts.push(sr.child);
+  if((sr.partner||'Any')!=='Any') parts.push(sr.partner);
+  return parts.join(' · ');
+}
+const THIN = 20;  // raw respondents below this = warn
+
+function medInc(sr){
+  const city=document.getElementById('csel').value;
+  const key=`${sr.sex}|${sr.race}|${sr.educ}|${sr.child}|${sr.partner||'Any'}`;
+  const m=META[city]&&META[city][key];
+  if(!m) return '<span style="color:#c00">no data for this city</span>';
+  const warn = m.r<THIN ? ' <span style="color:#c00;font-weight:700">⚠ thin (n='+m.r+' respondents)</span>' : ' · n='+m.r+' respondents';
+  return '$'+Math.round(m.mi/1000)+'k median income · ~'+Math.round(m.n/1000)+'k people'+warn;
+}
+function rebuildLabel(i){
+  const el=document.getElementById('lbl'+i);
+  if(!el) return;
+  const sr=series[i];
+  el.innerHTML=`<span>${seriesLabel(sr)}</span><span class="lbl-meta">${medInc(sr)}</span>`;
+}
+
+function lkp(sr, inc){
+  const city=csel.value;
+  const key=`${sr.sex}|${sr.race}|${sr.educ}|${sr.child}|${sr.partner||'Any'}`;
+  const d=DATA[city];
+  if(!d||!d[key]) return null;
+  return d[key][inc]||null;
+}
+
+const MAIN_CFG = {displayModeBar:false, scrollZoom:false, doubleClick:false};
+
+function lay(title, ytitle){
+  return {
+    plot_bgcolor:'#fafaf8', paper_bgcolor:'#fff',
+    margin:{t:46,b:72,l:62,r:12},
+    legend:{orientation:'h', y:-0.28, x:0, font:{size:9}, xanchor:'left'},
+    font:{family:'Georgia,serif', size:10},
+    title:{text:title, font:{size:12}, x:0, xref:'paper', pad:{l:2}},
+    xaxis:{title:{text:'Annual income', font:{size:10}}, tickfont:{size:9}, fixedrange:true},
+    yaxis:{title:{text:ytitle, font:{size:10}}, tickfont:{size:9}, fixedrange:true},
+    dragmode:false,
+  };
+}
+
+function draw(){
+  const active = series.filter(sr=>sr.on);
+  const t1=[],t2=[],t3=[],t4=[];
+
+  active.forEach(sr=>{
+    const globalIdx = series.indexOf(sr);
+    const col  = COLORS[globalIdx];
+    const dash = SEX_DASH[sr.sex]||'solid';
+    const sym  = SEX_SYM[sr.sex]||'circle';
+    const nm   = seriesLabel(sr);
+
+    const y1=[],y2=[],y3=[],y4=[];
+    const ci1=[],ci2=[],ci3=[],ci4=[];
+    const msym=[], mop=[];
+
+    INC.forEach(inc=>{
+      const c=lkp(sr,inc);
+      y1.push(c?c.u:null);  ci1.push(c?c.ci_u:null);
+      y2.push(c?c.p:null);  ci2.push(c?c.ci_p:null);
+      y3.push(c?c.s:null);  ci3.push(c?c.ci_s:null);
+      y4.push(c?c.h:null);  ci4.push(c?c.ci_h:null);
+      const thin = c && c.r < THIN;
+      msym.push(thin ? sym+'-open' : sym);
+      mop.push(thin ? 0.45 : 1.0);
+    });
+
+    const mkr = {size:7, symbol:msym, color:col, opacity:mop, line:{width:1.5,color:col}};
+    const eb = (ci) => ({type:'data',array:ci,visible:true,color:col,thickness:1.5,width:5,opacity:.45});
+    const base = {name:nm, mode:'lines+markers', connectgaps:false,
+      line:{color:col, width:2.0, dash}, marker:mkr};
+
+    t1.push({...base, y:y1, x:INC, customdata:ci1, error_y:eb(ci1),
+      hovertemplate:'$%{y:,.0f}/mo ±%{customdata:,.0f} (95% CI)<extra>%{fullData.name}</extra>'});
+    t2.push({...base, y:y2, x:INC, customdata:ci2, error_y:eb(ci2),
+      hovertemplate:'$%{y:,.0f}/person/mo ±%{customdata:,.0f} (95% CI)<extra>%{fullData.name}</extra>'});
+    t3.push({...base, y:y3, x:INC, customdata:ci3, error_y:eb(ci3),
+      hovertemplate:'%{y:.1f}% severely burdened ±%{customdata:.1f}pp (95% CI)<extra>%{fullData.name}</extra>'});
+    t4.push({...base, y:y4, x:INC, customdata:ci4, error_y:eb(ci4),
+      hovertemplate:'%{y:.2f} people/unit ±%{customdata:.2f} (95% CI)<extra>%{fullData.name}</extra>'});
+  });
+
+  // Spark charts: respondent-count bars under each main chart — tooltips live here, not above
+  const tSpark=[];
+  active.forEach(sr=>{
+    const globalIdx=series.indexOf(sr);
+    const col=COLORS[globalIdx];
+    const nm=seriesLabel(sr);
+    const pts=INC.map(inc=>lkp(sr,inc));
+    tSpark.push({
+      type:'bar', name:nm, x:INC,
+      y:pts.map(c=>c?c.r:null),
+      customdata:pts.map(c=>c?[c.r,c.n,c.u,c.p,c.b]:Array(5).fill(null)),
+      text:pts.map(c=>c?c.r:''),
+      textposition:'outside', textfont:{size:7, color:'#555'},
+      cliponaxis:false,
+      marker:{color:col, opacity:sr.sex==='Women'?0.8:0.4,
+              pattern:{shape:sr.sex==='Men'?'/':'', size:3}},
+      hovertemplate:'<b>'+nm+'</b><br>'+
+        'n = %{customdata[0]} survey respondents<br>'+
+        '~%{customdata[1]:,.0f} est. people<br>'+
+        'median unit rent $%{customdata[2]:,}/mo · per-person $%{customdata[3]:,}/mo<br>'+
+        'median burden %{customdata[4]:.1f}%'+
+        '<extra></extra>',
+      showlegend:false,
+    });
+  });
+
+  const sparkLayout = {
+    plot_bgcolor:'#fafaf8', paper_bgcolor:'#fff',
+    margin:{t:10, b:28, l:62, r:12},
+    font:{family:'Georgia,serif', size:8},
+    xaxis:{tickfont:{size:8}, showgrid:false, fixedrange:true},
+    yaxis:{title:{text:'n respondents', font:{size:8}}, tickfont:{size:8}, nticks:3, fixedrange:true},
+    barmode:'group', bargap:0.2,
+    dragmode:false,
+    showlegend:false,
+  };
+
+  const sparkCfg = {displayModeBar:false, scrollZoom:false, doubleClick:false};
+  const noData=[{x:INC,y:[null,null,null,null,null],mode:'lines',line:{color:'transparent'}}];
+  const noSpark=[{x:INC,y:[null,null,null,null,null],type:'bar',marker:{color:'transparent'}}];
+  ['c1n','c2n','c3n','c4n'].forEach(id=>{
+    Plotly.react(id, tSpark.length?tSpark:noSpark, sparkLayout, sparkCfg);
+  });
+
+  Plotly.react('c1', t1.length?t1:noData, lay('Median gross rent incl. utilities (full unit)','$/month'), MAIN_CFG);
+  Plotly.react('c2', t2.length?t2:noData, lay('Median rent per person (unit ÷ household size)','$/month per person'), MAIN_CFG);
+  Plotly.react('c3', t3.length?t3:noData, {...lay('Severely rent-burdened (rent > 50% of income)','% of renters'),
+    yaxis:{title:{text:'% of renters',font:{size:10}},ticksuffix:'%',tickfont:{size:9},fixedrange:true},dragmode:false}, MAIN_CFG);
+  Plotly.react('c4', t4.length?t4:noData, lay('Avg household size (all members, incl. roommates)','people per unit'), MAIN_CFG);
+}
+
+buildSeriesUI();
+draw();
+</script>
+</body>
+</html>
